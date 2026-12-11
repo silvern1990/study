@@ -95,7 +95,9 @@ ipcMain.on('open-path', (_e, p) => { if (p) loadPath(p); });
 
 /* ---------- 파일명 태그 / 삭제 ---------- */
 const TAGS = ['J', 'S', 'SS', 'SSS'];
-const TAG_RE = /^\[(?:J|S|SS|SSS)\]\s*/;
+// 교체 대상 기존 태그: [j [s [ss [sss [l [ls (대소문자 무관, 닫는 ] 생략 가능)
+// ] 가 없을 때는 바로 뒤에 영문자가 오면 태그로 보지 않음 (예: "[sakura] ..." 보호)
+const TAG_RE = /^\[(?:sss|ss|s|ls|l|j)(?:\]|(?![a-z]))\s*/i;
 
 // 지금 보고 있는 "파일": 압축 파일이면 압축 파일 자체, 아니면 현재 이미지
 function currentFilePath(i) {

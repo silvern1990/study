@@ -7,8 +7,11 @@ export const configuration = () => ({
   port: int(process.env.PORT, 3000),
   database: {
     url: process.env.DATABASE_URL ?? 'postgres://svbs:svbs@localhost:5432/svbs',
-    // 개발 편의용. 운영에서는 false 로 두고 마이그레이션을 사용한다.
-    synchronize: process.env.DB_SYNCHRONIZE !== 'false',
+    // 엔티티 기준으로 스키마를 자동 변경한다. 데이터 손실 위험이 있어 명시적으로 'true' 일 때만 켠다.
+    // 스키마 변경은 마이그레이션(npm run migration:generate / migration:run)으로 관리한다.
+    synchronize: process.env.DB_SYNCHRONIZE === 'true',
+    // 앱 시작 시 아직 실행하지 않은 마이그레이션을 자동 적용한다.
+    migrationsRun: process.env.DB_MIGRATIONS_RUN === 'true',
   },
   redis: {
     host: process.env.REDIS_HOST ?? 'localhost',

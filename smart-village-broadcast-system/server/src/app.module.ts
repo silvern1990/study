@@ -24,6 +24,8 @@ import { UsersModule } from './users/users.module.js';
           url: db.url,
           autoLoadEntities: true,
           synchronize: db.synchronize,
+          migrations: [`${import.meta.dirname}/migrations/*.js`],
+          migrationsRun: db.migrationsRun,
         };
       },
     }),

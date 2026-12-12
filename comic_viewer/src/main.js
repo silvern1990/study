@@ -134,24 +134,46 @@ ipcMain.handle('tag-file', async (_e, i, tag) => {
   if (current.archivePath) {
     current.archivePath = target;
     current.title = newBase;
-  } else {
-    current.pages[i] = newBase;
+    // 압축 파일이면 같은 폴더에서 (크기 → 변경 전 이름 기준) 다음 압축 파일을 연다
+    const { size } = await fsp.stat(target);
+    const next = await nextArchiveAfter(path.dirname(file), base, size, { exclude: newBase, fallbackLast: false });
+    if (next) {
+      await loadPath(next);
+      win.webContents.send('notice', `→ ${newBase}  ·  다음: ${path.basename(next)}`);
+      return;
+    }
+    sendOpened(i, true);
+    win.webContents.send('notice', `→ ${newBase}  ·  마지막 파일입니다`);
+    return;
   }
+  current.pages[i] = newBase;
   sendOpened(i, true); // 내용은 같으므로 캐시 유지
   win.webContents.send('notice', `→ ${newBase}`);
 });
 
-async function nextArchiveAfter(deletedPath) {
-  const dir = path.dirname(deletedPath);
-  const name = path.basename(deletedPath);
-  const list = (await fsp.readdir(dir)).filter((n) => isArchive(n) && !n.startsWith('.')).sort(naturalSort);
-  const next = list.find((n) => naturalSort(n, name) > 0) || list[list.length - 1];
-  return next ? path.join(dir, next) : null;
+// 같은 폴더의 압축 파일을 (크기 오름차순, 크기가 같으면 이름 자연 정렬) 순서로 세웠을 때
+// 기준 (refSize, refName) 바로 뒤에 오는 파일.
+// 없으면 fallbackLast 가 true 일 때 마지막 압축 파일, 아니면 null
+async function nextArchiveAfter(dir, refName, refSize, { exclude = null, fallbackLast = true } = {}) {
+  const names = (await fsp.readdir(dir))
+    .filter((n) => isArchive(n) && !n.startsWith('.') && n !== exclude);
+  const list = [];
+  for (const n of names) {
+    try { list.push({ n, size: (await fsp.stat(path.join(dir, n))).size }); } catch {}
+  }
+  const cmp = (a, b) => a.size - b.size || naturalSort(a.n, b.n);
+  list.sort(cmp);
+  const ref = { n: refName, size: refSize };
+  const next = list.find((e) => cmp(e, ref) > 0) || (fallbackLast ? list[list.length - 1] : null);
+  return next ? path.join(dir, next.n) : null;
 }
 
 ipcMain.handle('delete-file', async (_e, i) => {
   const file = currentFilePath(i);
   if (!file) return;
+  // 삭제 후 다음 파일을 고를 기준이므로 지우기 전에 크기를 읽어 둔다
+  let size = 0;
+  try { size = (await fsp.stat(file)).size; } catch {}
   try {
     await shell.trashItem(file); // 휴지통으로 이동 (확인 없음)
   } catch (e) {
@@ -163,7 +185,7 @@ ipcMain.handle('delete-file', async (_e, i) => {
     // 압축 파일을 지웠으면 같은 폴더의 다음 압축 파일을 연다
     await current.close();
     current = null;
-    const next = await nextArchiveAfter(file);
+    const next = await nextArchiveAfter(path.dirname(file), name, size);
     if (next) {
       await loadPath(next);
     } else {

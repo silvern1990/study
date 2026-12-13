@@ -29,3 +29,5 @@ kbd { background: #2a2a2a; border: 1px solid #444; border-radius: 4px; padding: 
   background: rgba(0, 0, 0, .8); font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; }
 #toast.show { opacity: 1; }
 #toast.error { background: rgba(160, 30, 30, .9); color: #fff; }
+
+body.hide-cursor, body.hide-cursor * { cursor: none !important; }

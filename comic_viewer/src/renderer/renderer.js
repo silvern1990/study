@@ -220,3 +220,17 @@ document.addEventListener('drop', (e) => {
   const file = e.dataTransfer.files[0];
   if (file) window.viewer.openFile(file);
 });
+
+// 일정 시간 마우스 입력이 없으면 커서 숨김
+const CURSOR_HIDE_MS = 2000;
+let cursorTimer = 0;
+function wakeCursor() {
+  document.body.classList.remove('hide-cursor');
+  clearTimeout(cursorTimer);
+  cursorTimer = setTimeout(() => document.body.classList.add('hide-cursor'), CURSOR_HIDE_MS);
+}
+for (const ev of ['mousemove', 'mousedown', 'wheel']) {
+  document.addEventListener(ev, wakeCursor, { passive: true });
+}
+document.documentElement.addEventListener('mouseleave', () => clearTimeout(cursorTimer));
+wakeCursor();

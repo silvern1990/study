@@ -127,30 +127,51 @@ async function openRar(file) {
   }
 }
 
-/* ---------- ZIP (메모리에서 필요한 엔트리만 읽음) ---------- */
+/* ---------- ZIP (목록만 읽어 두고, 보는 페이지만 디스크에서 읽음) ---------- */
 class ZipSource {
   constructor(zip, entries, title) {
     this.zip = zip;
     this.entries = entries;
-    this.pages = entries.map((e) => e.entryName);
+    this.pages = entries.map((e) => e.name);
     this.title = title;
+    this.closed = false;
   }
   static async open(file) {
-    const AdmZip = require('adm-zip');
-    const zip = new AdmZip(file);
-    const entries = zip
-      .getEntries()
-      .filter((e) => !e.isDirectory && isImage(e.entryName) && !isJunk(e.entryName))
-      .sort((a, b) => naturalSort(a.entryName, b.entryName));
+    const StreamZip = require('node-stream-zip');
+    const zip = new StreamZip({
+      file,
+      // 이름을 키로 저장하면 UTF-8이 아닌 이름(CP949 등)이 깨지면서 겹쳐 페이지가 누락되므로 직접 모은다
+      storeEntries: false,
+      // '\\' 구분자를 쓰는 ZIP도 허용 (디스크에 풀지 않으므로 경로 탈출 위험 없음)
+      skipEntryNameValidation: true,
+    });
+    const entries = [];
+    try {
+      await new Promise((resolve, reject) => {
+        zip.on('entry', (e) => {
+          if (!e.isDirectory && isImage(e.name) && !isJunk(e.name)) entries.push(e);
+        });
+        zip.on('ready', resolve);
+        zip.on('error', reject);
+      });
+    } catch (e) {
+      zip.close();
+      throw new Error(`ZIP 열기 실패: ${e.message}`);
+    }
+    entries.sort((a, b) => naturalSort(a.name, b.name));
     return new ZipSource(zip, entries, path.basename(file));
   }
   async read(i) {
+    if (this.closed) return null;
     const e = this.entries[i];
-    const data = await new Promise((resolve, reject) =>
-      e.getDataAsync((buf, err) => (err ? reject(new Error(err)) : resolve(buf))));
-    return { data, mime: mimeOf(e.entryName), name: e.entryName };
+    // 비동기 API는 읽기 오류(디스크 분리 등)가 잡을 수 없는 예외가 되므로 동기 API를 쓴다
+    return { data: this.zip.entryDataSync(e), mime: mimeOf(e.name), name: e.name };
   }
-  async close() {}
+  async close() {
+    if (this.closed) return;
+    this.closed = true;
+    await new Promise((resolve) => this.zip.close(resolve));
+  }
 }
 
 /**

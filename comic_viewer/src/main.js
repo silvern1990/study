@@ -18,10 +18,12 @@ async function loadPath(p) {
   win.webContents.send('loading', path.basename(p));
   try {
     const { source, start } = await openPath(path.resolve(p));
-    if (current) await current.close();
+    // 먼저 교체한 뒤 이전 소스를 닫는다 (연달아 열어도 닫히지 않는 소스가 없도록)
+    const prev = current;
     current = source;
     win.setTitle(`${source.title} - Comic Viewer`);
     win.webContents.send('opened', { title: source.title, pages: source.pages, start });
+    if (prev) await prev.close();
   } catch (e) {
     win.webContents.send('error', e.message);
   }

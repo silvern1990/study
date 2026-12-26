@@ -80,7 +80,7 @@
   },
   "dependencies": {
     "7zip-bin": "^5.2.0",
-    "adm-zip": "^0.6.1",
+    "node-stream-zip": "^1.17.0",
     "node-unrar-js": "^2.0.2"
   },
   "devDependencies": {
